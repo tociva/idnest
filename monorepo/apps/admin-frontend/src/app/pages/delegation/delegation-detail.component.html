@@ -4,7 +4,7 @@
     <div class="title-row">
       <h1 class="page-title">{{ createMode ? "New resource" : form.displayName }}</h1>
       @if (!createMode) {
-        <span tngBadge class="status-badge" [class.disabled]="form.status !== 'active'">{{ form.status }}</span>
+        <span tngBadge class="status-badge" [class.disabled]="form.status === 'disabled'" [class.archived]="form.status === 'archived'">{{ form.status }}</span>
       }
     </div>
     <p>{{ createMode ? "Define an API boundary for delegated access." : form.key + " · Version " + form.version }}</p>
@@ -47,8 +47,8 @@
             </tng-form-field>
             <tng-form-field>
               <tng-label>Resource key</tng-label>
-              <tng-input tngAngularForms name="resource_key" [(ngModel)]="form.key" [readonly]="!createMode" placeholder="accounting-api" />
-              @if (!createMode) { <span class="field-hint">The stable resource key cannot be changed.</span> }
+              <tng-input tngAngularForms name="resource_key" [(ngModel)]="form.key" placeholder="accounting-api" />
+              @if (!createMode) { <span class="field-hint">Changing the resource key may require updating services that use it to request delegated grants.</span> }
             </tng-form-field>
             <tng-form-field class="full">
               <tng-label>Audience</tng-label>
@@ -90,7 +90,12 @@
             </tng-form-field>
             <tng-form-field>
               <tng-label>Status</tng-label>
-              <tng-select [options]="statusOptions" [value]="form.status" (valueChange)="form.status = $event ?? form.status" [getOptionValue]="getStringOptionValue" [getOptionLabel]="getOptionLabel" />
+              @if (isArchived) {
+                <span tngBadge class="status-badge archived">Archived</span>
+                <span class="field-hint">Restore this resource before enabling it.</span>
+              } @else {
+                <tng-select [options]="statusOptions" [value]="form.status" (valueChange)="form.status = $event ?? form.status" [getOptionValue]="getStringOptionValue" [getOptionLabel]="getOptionLabel" />
+              }
             </tng-form-field>
             <div class="context-row">
               <tng-switch [(checked)]="form.authorizationContextRequired" ariaLabel="Require authorization context"></tng-switch>
@@ -100,10 +105,12 @@
               <tng-label>Change reason <span class="optional">Optional</span></tng-label>
               <tng-input tngAngularForms name="resource_reason" [(ngModel)]="resourceReason" placeholder="Why are you changing this?" />
             </tng-form-field>
-            @if (!createMode) {
+            @if (!createMode && !isArchived) {
               <tng-button class="archive-action" appearance="outline" tone="danger" [disabled]="busy" (click)="openArchiveDialog()">
                 <tng-icon icon="archive" size="0.95rem" aria-hidden="true" />Archive resource
               </tng-button>
+            } @else if (!createMode) {
+              <tng-button class="restore-action" appearance="outline" tone="neutral" [disabled]="busy" (click)="openRestoreDialog()">Restore resource</tng-button>
             }
           </div>
         </tng-card-content>
@@ -194,6 +201,11 @@
 <tng-dialog title="Archive resource?" description="Archived resources can no longer issue new delegated grants." [open]="archiveDialogOpen" (openChange)="archiveDialogOpen = $event">
   <p>You are about to archive <strong>{{ form.displayName }}</strong>.</p>
   <div class="dialog-actions"><tng-button data-tng-dialog-initial-focus appearance="outline" tone="neutral" [disabled]="busy" (click)="archiveDialogOpen = false">Cancel</tng-button><tng-button appearance="solid" tone="danger" [disabled]="busy" (click)="archiveResource()">Archive resource</tng-button></div>
+</tng-dialog>
+
+<tng-dialog title="Restore resource?" description="The resource will be restored as disabled and will not issue new grants until you activate it." [open]="restoreDialogOpen" (openChange)="restoreDialogOpen = $event">
+  <p>You are about to restore <strong>{{ form.displayName }}</strong>.</p>
+  <div class="dialog-actions"><tng-button data-tng-dialog-initial-focus appearance="outline" tone="neutral" [disabled]="busy" (click)="restoreDialogOpen = false">Cancel</tng-button><tng-button appearance="solid" tone="primary" [disabled]="busy" (click)="restoreResource()">Restore as disabled</tng-button></div>
 </tng-dialog>
 
 <tng-dialog title="Remove approved actor?" description="The service client will no longer be able to exchange new grants for this resource." [open]="removeActorDialogOpen" (openChange)="removeActorDialogOpen = $event">

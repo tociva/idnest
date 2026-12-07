@@ -9,6 +9,7 @@
 .text-clip { display: block; max-width: 22rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .78rem; }
 .status-badge.disabled, .state-expired, .state-revoked { opacity: .65; }
+.status-badge.archived { color: var(--tng-semantic-foreground-muted, #64748b); opacity: .75; }
 .state-pending { color: var(--tng-semantic-accent-warning, #9a6700); }
 .state-exchanged, .result-success { color: var(--tng-semantic-accent-success, #15803d); }
 .result-denied, .result-error { color: var(--tng-semantic-accent-danger, #b91c1c); }

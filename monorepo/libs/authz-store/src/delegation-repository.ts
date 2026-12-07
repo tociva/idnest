@@ -138,7 +138,7 @@ const RESOURCE_SELECT = `
 
 export async function listDelegationResources(db: Db): Promise<DelegationResourceRecord[]> {
   const result = await db.query<DelegationResourceRow>(
-    `${RESOURCE_SELECT} WHERE status <> 'archived' ORDER BY display_name, resource_key`,
+    `${RESOURCE_SELECT} ORDER BY display_name, resource_key`,
   );
   return result.rows.map(resourceOf);
 }

@@ -57,6 +57,7 @@ const STATUS_OPTIONS: SelectOption[] = [
   { value: "", label: "All statuses" },
   { value: "active", label: "Active" },
   { value: "disabled", label: "Disabled" },
+  { value: "archived", label: "Archived" },
 ];
 
 const getOptionValue = (option: SelectOption): string => option.value;

@@ -188,7 +188,18 @@ async function requireHydraServiceClient(clientId: string, requiredScope: string
 
 function failure(error: unknown): HandlerResult {
   const code = isObject(error) && typeof error["code"] === "string" ? error["code"] : "";
-  if (code === "23505") return { status: 409, body: { error: "A matching delegation configuration already exists" } };
+  const constraint = isObject(error) && typeof error["constraint"] === "string"
+    ? error["constraint"]
+    : "";
+  if (code === "23505") {
+    if (constraint === "delegation_resources_resource_key_key") {
+      return { status: 409, body: { error: "A delegation resource with this key already exists" } };
+    }
+    if (constraint === "delegation_resources_audience_key") {
+      return { status: 409, body: { error: "A delegation resource with this audience already exists" } };
+    }
+    return { status: 409, body: { error: "A matching delegation configuration already exists" } };
+  }
   if (error instanceof Error) return { status: 400, body: errorBody(error) };
   return { status: 500, body: { error: "Delegation configuration failed" } };
 }
@@ -276,7 +287,9 @@ export async function updateDelegationResourceConfiguration(
     }
     const status = parseStatus(body["status"], current.status);
     const definition = parseResourceDefinition(body["definition"] ?? current.definition);
-    await requireHydraServiceClient(definition.authorizerClientId, DELEGATION_GRANT_SCOPE);
+    if (status !== "archived") {
+      await requireHydraServiceClient(definition.authorizerClientId, DELEGATION_GRANT_SCOPE);
+    }
     const updated = await updateDelegationResource(db, input.id as string, expectedVersion, {
       status,
       definition,
@@ -285,6 +298,38 @@ export async function updateDelegationResourceConfiguration(
     });
     return updated
       ? { status: 200, body: updated }
+      : { status: 409, body: { error: "Delegation resource changed; reload and retry" } };
+  } catch (error) {
+    return failure(error);
+  }
+}
+
+export async function restoreDelegationResourceConfiguration(
+  input: ResourceInput,
+): Promise<HandlerResult> {
+  const invalid = requireUuid(input.id, "delegation resource id");
+  if (invalid) return invalid;
+  const db = database();
+  if (!db) return { status: 503, body: { error: "AUTHZ_DATABASE_URL is not configured" } };
+  try {
+    const body = input.body ?? {};
+    const expectedVersion = body["expectedVersion"];
+    if (typeof expectedVersion !== "number" || !Number.isInteger(expectedVersion)) {
+      throw new Error("expectedVersion is required");
+    }
+    const current = await getDelegationResource(db, input.id as string);
+    if (!current) return { status: 404, body: { error: "Delegation resource not found" } };
+    if (current.status !== "archived") {
+      return { status: 409, body: { error: "Only an archived delegation resource can be restored" } };
+    }
+    const restored = await updateDelegationResource(db, current.id, expectedVersion, {
+      status: "disabled",
+      definition: current.definition,
+      actor: input.actor,
+      reason: text(body, "reason", 500, false) ?? "Restored from delegated access administration",
+    });
+    return restored
+      ? { status: 200, body: restored }
       : { status: 409, body: { error: "Delegation resource changed; reload and retry" } };
   } catch (error) {
     return failure(error);

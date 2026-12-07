@@ -4,6 +4,7 @@
 .title-row { align-items: center; display: flex; gap: .65rem; }
 .status-badge { text-transform: capitalize; }
 .status-badge.disabled, td .disabled, .state-expired, .state-revoked { opacity: .65; }
+.status-badge.archived { color: var(--tng-semantic-foreground-muted, #64748b); opacity: .75; }
 .loading-row { align-items: center; display: flex; gap: .75rem; }
 
 .delegation-tabs { border-bottom: 1px solid var(--tng-semantic-border-subtle, #dbe3ec); display: flex; gap: 1.25rem; margin-bottom: 1rem; }
@@ -23,6 +24,7 @@
 .context-row small { color: var(--tng-semantic-foreground-muted, #64748b); font-size: .75rem; font-weight: 400; }
 .optional { color: var(--tng-semantic-foreground-muted, #64748b); font-weight: 400; }
 .archive-action { justify-self: start; margin-top: .25rem; }
+.restore-action { justify-self: start; margin-top: .25rem; }
 .stack { display: grid; gap: 1rem; }
 .editor-actions { display: flex; gap: .5rem; margin-top: 1rem; }
 

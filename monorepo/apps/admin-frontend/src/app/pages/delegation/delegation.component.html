@@ -76,7 +76,7 @@
       <ng-template tngTableCellTemplate="ttl" let-row="row">@let item = asResourceRow(row); {{ ttlLabel(item.resource.definition.tokenTtlSeconds) }}</ng-template>
       <ng-template tngTableCellTemplate="status" let-row="row">
         @let item = asResourceRow(row);
-        <span tngBadge class="status-badge" [class.disabled]="item.resource.status !== 'active'">{{ statusLabel(item.resource.status) }}</span>
+        <span tngBadge class="status-badge" [class.disabled]="item.resource.status === 'disabled'" [class.archived]="item.resource.status === 'archived'">{{ statusLabel(item.resource.status) }}</span>
       </ng-template>
       <ng-template tngTableCellTemplate="actions" let-row="row">
         @let item = asResourceRow(row);

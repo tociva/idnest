@@ -67,5 +67,6 @@ export {
   listDelegationResourceHistory,
   putDelegationActorPolicyConfiguration,
   revokeDelegationGrantAsAdministrator,
+  restoreDelegationResourceConfiguration,
   updateDelegationResourceConfiguration,
 } from "./delegation";

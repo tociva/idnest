@@ -355,6 +355,17 @@ export class AdminApiService {
     return this.delete(`/delegation/resources/${encodeURIComponent(id)}`);
   }
 
+  restoreDelegationResource(
+    id: string,
+    expectedVersion: number,
+    reason?: string,
+  ): Promise<DelegationResourceRecord> {
+    return this.post<DelegationResourceRecord>(
+      `/delegation/resources/${encodeURIComponent(id)}/restore`,
+      { expectedVersion, reason },
+    );
+  }
+
   listDelegationActorPolicies(resourceId: string): Promise<DelegationActorPolicyRecord[]> {
     return this.get(`/delegation/resources/${encodeURIComponent(resourceId)}/actors`);
   }

@@ -47,7 +47,7 @@ type EditableDelegationStatus = Exclude<DelegationStatus, "archived">;
 interface ResourceDraft {
   id: string;
   version: number;
-  status: EditableDelegationStatus;
+  status: DelegationStatus;
   key: string;
   displayName: string;
   audience: string;
@@ -157,6 +157,7 @@ export class DelegationDetailComponent implements OnInit {
   grants: DelegationGrantActivity[] = [];
   auditEvents: DelegationAuditActivity[] = [];
   archiveDialogOpen = false;
+  restoreDialogOpen = false;
   removeActorDialogOpen = false;
   actorPendingRemoval?: DelegationActorPolicyRecord;
   revokeDialogOpen = false;
@@ -212,6 +213,10 @@ export class DelegationDetailComponent implements OnInit {
       this.form.tokenTtlSeconds >= 30 &&
       this.form.tokenTtlSeconds <= 300,
     );
+  }
+
+  get isArchived(): boolean {
+    return this.form.status === "archived";
   }
 
   get canSaveActor(): boolean {
@@ -353,6 +358,28 @@ export class DelegationDetailComponent implements OnInit {
     });
   }
 
+  openRestoreDialog(): void {
+    if (!this.resource || !this.isArchived || this.busy) return;
+    this.restoreDialogOpen = true;
+  }
+
+  async restoreResource(): Promise<void> {
+    if (!this.resource || !this.isArchived || this.busy) return;
+    const { id, version } = this.resource;
+    this.restoreDialogOpen = false;
+    await this.run(async () => {
+      const restored = await this.api.restoreDelegationResource(
+        id,
+        version,
+        this.resourceReason.trim() || "Restored from delegated access administration",
+      );
+      this.resource = restored;
+      this.form = this.toResourceDraft(restored);
+      this.resourceReason = "";
+      this.toast.success("Delegation resource restored as disabled");
+    });
+  }
+
   newActor(): void {
     this.actorForm = emptyActor();
     this.actorReason = "";
@@ -456,7 +483,7 @@ export class DelegationDetailComponent implements OnInit {
     return {
       id: resource.id,
       version: resource.version,
-      status: resource.status === "archived" ? "disabled" : resource.status,
+      status: resource.status,
       key: resource.definition.key,
       displayName: resource.definition.displayName,
       audience: resource.definition.audience,

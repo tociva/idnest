@@ -43,6 +43,7 @@ import {
   putDelegationActorPolicyConfiguration,
   revokeIdentityClientAccess,
   revokeDelegationGrantAsAdministrator,
+  restoreDelegationResourceConfiguration,
   revokeIdentitySessions,
   revokeSession,
   setAdminRole,
@@ -347,6 +348,15 @@ export function createAdminRouter(): Router {
     "/delegation/resources/:id",
     configurationRateLimit,
     adapt(updateDelegationResourceConfiguration, (req) => ({
+      id: req.params.id,
+      body: fromBody(req),
+      actor: actorFrom(req),
+    })),
+  );
+  router.post(
+    "/delegation/resources/:id/restore",
+    configurationRateLimit,
+    adapt(restoreDelegationResourceConfiguration, (req) => ({
       id: req.params.id,
       body: fromBody(req),
       actor: actorFrom(req),
