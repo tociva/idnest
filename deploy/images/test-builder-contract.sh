@@ -43,6 +43,10 @@ for application in auth admin; do
     || fail "$dockerfile does not remove npm from the runtime image"
   grep -Fq '/opt/yarn-v1.22.22' "$dockerfile" \
     || fail "$dockerfile does not remove Yarn from the runtime image"
+  grep -Fq 'DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade' "$dockerfile" \
+    || fail "$dockerfile does not apply Debian runtime security updates"
+  grep -Fq '/var/lib/apt/lists/*' "$dockerfile" \
+    || fail "$dockerfile does not remove Debian package indexes"
   if grep -Eq 'pnpm .*install|corepack (enable|install)' "$dockerfile"; then
     fail "$dockerfile installs dependencies instead of consuming the builder"
   fi

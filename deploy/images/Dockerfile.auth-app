@@ -15,8 +15,12 @@ RUN pnpm --dir=monorepo auth-backend:build \
 
 FROM ${NODE_IMAGE} AS runtime
 
-# The runtime executes pre-bundled code and does not need package-manager tooling.
-RUN rm -rf \
+# The pinned upstream image can lag Debian security repository updates. Apply
+# available fixes before removing package-manager tooling from the runtime.
+RUN apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get -y --no-install-recommends upgrade \
+    && rm -rf \
+      /var/lib/apt/lists/* \
       /opt/yarn-v1.22.22 \
       /usr/local/include/node \
       /usr/local/lib/node_modules/corepack \
