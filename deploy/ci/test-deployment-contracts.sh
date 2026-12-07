@@ -167,7 +167,7 @@ require_text "$synced_development_env" 'AUTH_ECR_REPOSITORY=idnest/contract-auth
 require_text "$synced_development_env" 'ADMIN_ECR_REPOSITORY=idnest/contract-admin'
 require_text "$synced_development_env" 'SKIP_PUBLIC_HEALTH_CHECK=true'
 require_text "$synced_development_env" 'PRESERVED_SECRET=contract-secret'
-[[ $(stat -f '%Lp' "$synced_development_env" 2>/dev/null || stat -c '%a' "$synced_development_env") == 600 ]] \
+[[ $(stat -c '%a' "$synced_development_env" 2>/dev/null || stat -f '%Lp' "$synced_development_env") == 600 ]] \
   || fail "Terraform ECR sync did not protect development.env"
 
 ECR_PUBLIC_REGISTRY='public.ecr.aws/example-alias' \
@@ -179,7 +179,7 @@ require_text "$temporary/deploy.conf" 'ECR_PUBLIC_REGISTRY=public.ecr.aws/exampl
 require_text "$temporary/deploy.conf" 'AUTH_ECR_REPOSITORY=idnest/auth-app'
 require_text "$temporary/deploy.conf" 'ADMIN_ECR_REPOSITORY=idnest/admin-app'
 require_text "$temporary/deploy.conf" 'SKIP_PUBLIC_HEALTH_CHECK=false'
-[[ $(stat -f '%Lp' "$temporary/deploy.conf" 2>/dev/null || stat -c '%a' "$temporary/deploy.conf") == 600 ]] \
+[[ $(stat -c '%a' "$temporary/deploy.conf" 2>/dev/null || stat -f '%Lp' "$temporary/deploy.conf") == 600 ]] \
   || fail "rendered deployment configuration does not have mode 600"
 if ECR_PUBLIC_REGISTRY='private.invalid/example' \
   AUTH_ECR_REPOSITORY='idnest/auth-app' \

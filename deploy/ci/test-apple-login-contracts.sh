@@ -54,7 +54,7 @@ grep -Fq 'PRESERVED_VALUE=preserved' "$development_env" \
 if grep -q '^APPLE_PRIVATE_KEY_B64=' "$development_env"; then
   fail "Apple key updater retained the retired APPLE_PRIVATE_KEY_B64 value"
 fi
-[[ $(stat -f '%Lp' "$development_env" 2>/dev/null || stat -c '%a' "$development_env") == 600 ]] \
+[[ $(stat -c '%a' "$development_env" 2>/dev/null || stat -f '%Lp' "$development_env") == 600 ]] \
   || fail "Apple key updater did not protect development.env"
 
 set -a
