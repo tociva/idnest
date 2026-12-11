@@ -119,9 +119,10 @@ auth-app.env
 admin-app.env
 ```
 
-Production validation requires HTTPS public origins, TLS-enabled PostgreSQL
-DSNs, enforced consent, strict handling of unmapped clients, public health
-checks, and the backup-hook policy. It rejects development hostnames and
+Production validation requires HTTPS public origins, explicit PostgreSQL
+transport settings, enforced consent, strict handling of unmapped clients,
+public health checks, and the backup-hook policy. PostgreSQL TLS may be disabled
+only for a private-network address. It rejects development hostnames and
 placeholder values.
 
 Existing hosts configured by the former development-only workflow must be
@@ -154,7 +155,9 @@ Authz migrations create and use `pgcrypto`; ensure the migration role is
 allowed to create it or provision it ahead of time.
 
 Set their URLs in `HYDRA_DSN`, `KRATOS_DSN`, and `AUTHZ_DATABASE_URL`.
-Production DSNs must use `sslmode=require` or `sslmode=verify-full`.
+Production DSNs should use `sslmode=require` or `sslmode=verify-full`. A
+database that does not support TLS may use `sslmode=disable` only when its host
+is an RFC 1918, loopback, or private container-gateway address.
 
 The first release deployment runs:
 

@@ -203,6 +203,26 @@ require_text "$temporary/rendered-production/auth-app.env" 'CONSENT_GATE_MODE=en
 require_text "$temporary/rendered-production/auth-app.env" 'AUTH_STRICT_UNMAPPED_CLIENTS=true'
 require_text "$temporary/rendered-production/auth.conf" 'REQUIRE_BACKUP_HOOK=true'
 
+private_no_tls_source=$temporary/production-private-no-tls.env
+cp "$generated_production" "$private_no_tls_source"
+awk '{
+  gsub(/db\.contract\.internal/, "10.1.0.2")
+  gsub(/sslmode=require/, "sslmode=disable")
+  print
+}' "$private_no_tls_source" >"$private_no_tls_source.candidate"
+mv "$private_no_tls_source.candidate" "$private_no_tls_source"
+chmod 600 "$private_no_tls_source"
+deploy/tools/render-environment.sh production "$private_no_tls_source" \
+  "$temporary/rendered-production-private-no-tls" >/dev/null
+
+public_no_tls_source=$temporary/production-public-no-tls.env
+awk '{ gsub(/sslmode=require/, "sslmode=disable"); print }' \
+  "$generated_production" >"$public_no_tls_source"
+chmod 600 "$public_no_tls_source"
+if deploy/tools/validate-environment.sh production "$public_no_tls_source" >/dev/null 2>&1; then
+  fail "production validation accepted disabled PostgreSQL TLS for a non-private host"
+fi
+
 set_source_value "$generated_production" AUTH_STRICT_UNMAPPED_CLIENTS false
 if deploy/tools/validate-environment.sh production "$generated_production" >/dev/null 2>&1; then
   fail "production validation accepted AUTH_STRICT_UNMAPPED_CLIENTS=false"

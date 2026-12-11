@@ -223,6 +223,22 @@ function assertUrl(values, key) {
   return parsed;
 }
 
+function isPrivateDatabaseHost(hostname) {
+  const host = hostname.toLowerCase().replace(/^\[|\]$/g, "");
+  if (host === "localhost" || host === "host.docker.internal" || host === "::1") return true;
+  if (host.startsWith("fc") || host.startsWith("fd")) return true;
+  const octets = host.split(".").map((value) => Number(value));
+  if (octets.length !== 4 || octets.some((value) => !Number.isInteger(value) || value < 0 || value > 255)) {
+    return false;
+  }
+  return (
+    octets[0] === 10 ||
+    octets[0] === 127 ||
+    (octets[0] === 172 && octets[1] >= 16 && octets[1] <= 31) ||
+    (octets[0] === 192 && octets[1] === 168)
+  );
+}
+
 function assertPostgres(values, key, database, production) {
   let parsed;
   try {
@@ -236,8 +252,12 @@ function assertPostgres(values, key, database, production) {
   if (parsed.pathname.replace(/^\//, "") !== database) {
     fail(`${key} must select the ${database} database`);
   }
-  if (production && !new Set(["require", "verify-full"]).has(parsed.searchParams.get("sslmode"))) {
-    fail(`${key} must use sslmode=require or sslmode=verify-full in production`);
+  const sslmode = parsed.searchParams.get("sslmode");
+  if (!new Set(["disable", "require", "verify-full"]).has(sslmode)) {
+    fail(`${key} must use sslmode=disable, sslmode=require, or sslmode=verify-full`);
+  }
+  if (production && sslmode === "disable" && !isPrivateDatabaseHost(parsed.hostname)) {
+    fail(`${key} may disable TLS in production only for a private-network database address`);
   }
 }
 

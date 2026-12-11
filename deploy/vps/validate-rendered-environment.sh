@@ -115,14 +115,37 @@ if [ "$environment" = production ]; then
     "production consent policy"
   assert_equal "$(dotenv_value "$config_directory/auth-app.env" AUTH_STRICT_UNMAPPED_CLIENTS)" true \
     "production unmapped-client policy"
+  validate_production_dsn_transport() {
+    dsn=$1
+    case "$dsn" in
+      *sslmode=require*|*sslmode=verify-full*) return 0 ;;
+      *sslmode=disable*) ;;
+      *) fail "production PostgreSQL DSNs must declare an accepted sslmode" ;;
+    esac
+
+    authority=${dsn#*://}
+    authority=${authority%%/*}
+    host_port=${authority##*@}
+    host=${host_port%%:*}
+    case "$host" in
+      10.*|127.*|192.168.*|localhost|host.docker.internal|fc*|fd*|\[fc*|\[fd*) return 0 ;;
+      172.*)
+        second_octet=${host#172.}
+        second_octet=${second_octet%%.*}
+        case "$second_octet" in
+          ''|*[!0-9]*) ;;
+          *) [ "$second_octet" -ge 16 ] && [ "$second_octet" -le 31 ] && return 0 ;;
+        esac
+        ;;
+    esac
+    fail "production may disable PostgreSQL TLS only for a private-network database address"
+  }
+
   for dsn in \
     "$(dotenv_value "$config_directory/idnest.env" HYDRA_DSN)" \
     "$(dotenv_value "$config_directory/idnest.env" KRATOS_DSN)" \
     "$(dotenv_value "$config_directory/auth-app.env" AUTHZ_DATABASE_URL)"; do
-    case "$dsn" in
-      *sslmode=require*|*sslmode=verify-full*) ;;
-      *) fail "production PostgreSQL DSNs must enable TLS" ;;
-    esac
+    validate_production_dsn_transport "$dsn"
   done
 fi
 
