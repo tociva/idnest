@@ -83,7 +83,9 @@ Production uses a separate VPS and `--environment production`. Installed
 configuration is root-owned mode `0600`. Configure external PostgreSQL and the
 public routes independently. Install an executable
 `/etc/idnest/pre-deploy-backup` through the database backup operating procedure
-before running the separate release deployment command.
+before running the separate release deployment command. The repository backup
+package and installation steps are documented in
+[../scripts/backup/README.md](../scripts/backup/README.md).
 
 ## 5. Deploy or roll back
 

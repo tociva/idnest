@@ -30,10 +30,10 @@ while IFS= read -r script; do
       if head -n 1 "$script" | grep -q 'bash'; then bash -n "$script"; else sh -n "$script"; fi
       ;;
   esac
-done < <(find deploy/ci deploy/images deploy/tools deploy/vps -type f -name '*.sh' -print | sort)
+done < <(find deploy/ci deploy/images deploy/tools deploy/vps scripts/backup -type f -name '*.sh' -print | sort)
 
 if command -v shellcheck >/dev/null 2>&1; then
-  mapfile -t shell_scripts < <(find deploy/ci deploy/images deploy/tools deploy/vps -type f -name '*.sh' -print | sort)
+  mapfile -t shell_scripts < <(find deploy/ci deploy/images deploy/tools deploy/vps scripts/backup -type f -name '*.sh' -print | sort)
   shellcheck -x "${shell_scripts[@]}"
 fi
 
@@ -77,6 +77,10 @@ require_text deploy/vps/deploy-idnest-version.sh "printf 'IDNEST_ENVIRONMENT=%s"
 require_text deploy/vps/provision-host.sh 'It does not create cloud infrastructure,'
 reject_pattern 'backup_hook|deploy-idnest-version|--backup-hook|--skip-deploy|--version|--component' \
   deploy/vps/provision-host.sh
+require_text scripts/backup/idnest-production-backup.sh 'pg_dump --dbname="$DATABASE_URL"'
+require_text scripts/backup/idnest-production-backup.sh 'pg_restore --list'
+require_text scripts/backup/idnest-production-backup.sh 'sha256sum --check SHA256SUMS'
+require_text scripts/backup/install-idnest-production-backup.sh '$CONFIG_ROOT/pre-deploy-backup'
 
 # Compose variables must remain literal for these contract assertions.
 # shellcheck disable=SC2016

@@ -239,14 +239,18 @@ is executable:
 /etc/idnest/pre-deploy-backup
 ```
 
-Install it using the approved database backup procedure. For example, after
-reviewing a provider-specific hook locally:
+Install the repository's production backup package independently from host
+provisioning:
 
 ```bash
-scp idnest-production-backup deploy@vps.idnest.cloud:
-ssh deploy@vps.idnest.cloud \
-  'sudo install -o root -g root -m 700 "$HOME/idnest-production-backup" /etc/idnest/pre-deploy-backup && rm -f "$HOME/idnest-production-backup"'
+rsync -a scripts/backup/ root@ssh-tociva-prod.tociva.com:/root/idnest-backup-scripts/
+ssh root@ssh-tociva-prod.tociva.com \
+  '/root/idnest-backup-scripts/install-idnest-production-backup.sh'
 ```
+
+Review `/etc/idnest/backup.conf`, configure off-host replication when required,
+and successfully run `/etc/idnest/pre-deploy-backup all manual production`
+before the first release. See [../../scripts/backup/README.md](../../scripts/backup/README.md).
 
 The hook receives:
 

@@ -1,0 +1,13 @@
+# Root-owned configuration for /etc/idnest/pre-deploy-backup.
+# BACKUP_ROOT should ideally be a separately mounted or replicated volume.
+BACKUP_ROOT=/var/backups/idnest
+BACKUP_RETENTION_DAYS=14
+
+# The installer pulls this image in advance. Pin by digest if your image
+# governance policy requires immutable third-party tooling.
+POSTGRES_BACKUP_IMAGE=postgres:18-alpine
+
+# Optional executable invoked as: POST_BACKUP_HOOK BACKUP_DIRECTORY
+# Use it to copy the completed backup to object storage or another host.
+POST_BACKUP_HOOK=
+REQUIRE_POST_BACKUP_HOOK=false
