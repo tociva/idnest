@@ -91,9 +91,18 @@ assert_equal "$(dotenv_value "$config_directory/admin-app.env" ADMIN_PUBLIC_ORIG
 assert_equal "$(dotenv_value "$config_directory/admin-app.env" ADMIN_OIDC_AUTHORITY)" "$hydra_origin/" \
   "admin application Hydra authority"
 
-case "$(dotenv_value "$config_directory/idnest.env" HYDRA_DSN)" in */hydra\?*) ;; *) fail "HYDRA_DSN must select hydra" ;; esac
-case "$(dotenv_value "$config_directory/idnest.env" KRATOS_DSN)" in */kratos\?*) ;; *) fail "KRATOS_DSN must select kratos" ;; esac
-case "$(dotenv_value "$config_directory/auth-app.env" AUTHZ_DATABASE_URL)" in */authz\?*) ;; *) fail "AUTHZ_DATABASE_URL must select authz" ;; esac
+if [ "$environment" = production ]; then
+  expected_hydra_database=hydra_prod
+  expected_kratos_database=kratos_prod
+  expected_authz_database=authz_prod
+else
+  expected_hydra_database=hydra
+  expected_kratos_database=kratos
+  expected_authz_database=authz
+fi
+case "$(dotenv_value "$config_directory/idnest.env" HYDRA_DSN)" in */$expected_hydra_database\?*) ;; *) fail "HYDRA_DSN must select $expected_hydra_database" ;; esac
+case "$(dotenv_value "$config_directory/idnest.env" KRATOS_DSN)" in */$expected_kratos_database\?*) ;; *) fail "KRATOS_DSN must select $expected_kratos_database" ;; esac
+case "$(dotenv_value "$config_directory/auth-app.env" AUTHZ_DATABASE_URL)" in */$expected_authz_database\?*) ;; *) fail "AUTHZ_DATABASE_URL must select $expected_authz_database" ;; esac
 
 if [ "$environment" = production ]; then
   assert_equal "$(dotenv_value "$config_directory/deploy.conf" SKIP_PUBLIC_HEALTH_CHECK)" false \

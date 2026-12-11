@@ -45,7 +45,7 @@ socket must never be publicly reachable.
 
 - a trusted workstation with Node.js, SSH, and rsync;
 - an existing Ubuntu 24.04 ARM64 VPS with an SSH user that can run `sudo`;
-- reachable PostgreSQL databases named `hydra`, `kratos`, and `authz`;
+- reachable PostgreSQL databases for Hydra, Kratos, and Authz;
 - published Auth and Admin images with the same semantic version;
 - DNS or tunnel routes for the four public origins;
 - an executable `/etc/idnest/pre-deploy-backup` hook for production.
@@ -131,13 +131,27 @@ command intentionally refuses older configuration that has no explicit
 
 ## 3. Prepare external PostgreSQL
 
-Create three databases with separate least-privilege roles:
+Create three production databases with separate least-privilege roles and
+matching schemas:
 
 ```text
-hydra
-kratos
-authz
+authz_prod   / authz_prod_user   / authz_prod
+hydra_prod   / hydra_prod_user   / hydra_prod
+kratos_prod  / kratos_prod_user  / kratos_prod
 ```
+
+Provision these extensions in the Hydra and Kratos databases:
+
+```text
+pgcrypto
+uuid-ossp
+pg_trgm
+citext
+pg_stat_statements
+```
+
+Authz migrations create and use `pgcrypto`; ensure the migration role is
+allowed to create it or provision it ahead of time.
 
 Set their URLs in `HYDRA_DSN`, `KRATOS_DSN`, and `AUTHZ_DATABASE_URL`.
 Production DSNs must use `sslmode=require` or `sslmode=verify-full`.

@@ -100,6 +100,12 @@ function defaults(environment) {
   const production = environment === "production";
   const suffix = production ? "" : "-dev";
   const sslmode = production ? "require" : "disable";
+  const hydraDatabase = production ? "hydra_prod" : "hydra";
+  const kratosDatabase = production ? "kratos_prod" : "kratos";
+  const authzDatabase = production ? "authz_prod" : "authz";
+  const hydraUser = production ? "hydra_prod_user" : "hydrau";
+  const kratosUser = production ? "kratos_prod_user" : "kratosu";
+  const authzUser = production ? "authz_prod_user" : "authzu";
   const hydraPassword = hex(24);
   const kratosPassword = hex(24);
   const authzPassword = hex(24);
@@ -127,9 +133,9 @@ function defaults(environment) {
     REQUIRE_BACKUP_HOOK: production ? "true" : "false",
     DATABASE_MODE: "external",
     EDGE_MODE: "external",
-    HYDRA_DSN: `postgres://hydrau:${hydraPassword}@replace-with-db-host:5432/hydra?sslmode=${sslmode}`,
+    HYDRA_DSN: `postgres://${hydraUser}:${hydraPassword}@replace-with-db-host:5432/${hydraDatabase}?sslmode=${sslmode}`,
     HYDRA_SECRETS_SYSTEM: hex(32),
-    KRATOS_DSN: `postgres://kratosu:${kratosPassword}@replace-with-db-host:5432/kratos?sslmode=${sslmode}`,
+    KRATOS_DSN: `postgres://${kratosUser}:${kratosPassword}@replace-with-db-host:5432/${kratosDatabase}?sslmode=${sslmode}`,
     KRATOS_LOG_LEVEL: production ? "warn" : "info",
     KRATOS_TOTP_ISSUER: production ? "Idnest" : "Idnest Development",
     KRATOS_CSRF_COOKIE_SECRET: hex(32),
@@ -140,7 +146,7 @@ function defaults(environment) {
     APPLE_TEAM_ID: "",
     APPLE_PRIVATE_KEY_ID: "",
     APPLE_PRIVATE_KEY: "",
-    AUTHZ_DATABASE_URL: `postgres://authzu:${authzPassword}@replace-with-db-host:5432/authz?sslmode=${sslmode}`,
+    AUTHZ_DATABASE_URL: `postgres://${authzUser}:${authzPassword}@replace-with-db-host:5432/${authzDatabase}?sslmode=${sslmode}`,
     CONSENT_GATE_MODE: production ? "enforce" : "observe",
     CONSENT_ACTION_SECRET: hex(32),
     AUTH_BRANDING_MODE: "enforce",
@@ -251,7 +257,7 @@ function validateSource(environment, values) {
   for (const key of sourceKeys) {
     const value = values[key];
     if (!optionalEmptyKeys.has(key) && value === "") fail(`${key} must not be empty`);
-    if (/replace-with-|change-?me|todo/i.test(value)) fail(`${key} contains a placeholder`);
+    if (/replace[-_]with[-_]|change[-_]?me|todo/i.test(value)) fail(`${key} contains a placeholder`);
     if (/[\r\n]/.test(value)) fail(`${key} must be a single-line value`);
     if (value.includes("'")) fail(`${key} must not contain a single quote`);
   }
@@ -299,9 +305,9 @@ function validateSource(environment, values) {
   if (!new Set(["external", "cloudflare"]).has(values.EDGE_MODE)) {
     fail("EDGE_MODE must be external or cloudflare");
   }
-  assertPostgres(values, "HYDRA_DSN", "hydra", production);
-  assertPostgres(values, "KRATOS_DSN", "kratos", production);
-  assertPostgres(values, "AUTHZ_DATABASE_URL", "authz", production);
+  assertPostgres(values, "HYDRA_DSN", production ? "hydra_prod" : "hydra", production);
+  assertPostgres(values, "KRATOS_DSN", production ? "kratos_prod" : "kratos", production);
+  assertPostgres(values, "AUTHZ_DATABASE_URL", production ? "authz_prod" : "authz", production);
 
   if (values.HYDRA_SECRETS_SYSTEM.length < 32) fail("HYDRA_SECRETS_SYSTEM must contain at least 32 characters");
   if (values.KRATOS_CSRF_COOKIE_SECRET.length < 32) fail("KRATOS_CSRF_COOKIE_SECRET must contain at least 32 characters");
