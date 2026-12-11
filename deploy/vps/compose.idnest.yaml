@@ -69,5 +69,5 @@ services:
 
 networks:
   runtime:
-    name: ${IDNEST_RUNTIME_NETWORK:-idnest-runtime-development}
+    name: ${IDNEST_RUNTIME_NETWORK:?IDNEST_RUNTIME_NETWORK is required}
     external: true

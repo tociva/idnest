@@ -1,3 +1,4 @@
+IDNEST_ENVIRONMENT=development
 COMPOSE_PROJECT_NAME=idnest-auth-development
 RUNTIME_NETWORK=idnest-runtime-development
 PUBLIC_HEALTH_URL=https://auth-dev.idnest.cloud/health

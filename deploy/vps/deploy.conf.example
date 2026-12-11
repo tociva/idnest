@@ -1,3 +1,7 @@
+# Generic deployment defaults. Render this file from the protected environment
+# source instead of editing it directly for a real host.
+IDNEST_ENVIRONMENT=development
+
 # Public pulls do not require AWS credentials. Replace only the registry alias.
 ECR_PUBLIC_REGISTRY=public.ecr.aws/replace-with-registry-alias
 AUTH_ECR_REPOSITORY=idnest/auth-app
@@ -5,3 +9,6 @@ ADMIN_ECR_REPOSITORY=idnest/admin-app
 
 # Set true only when public health URLs are intentionally unreachable from the VPS.
 SKIP_PUBLIC_HEALTH_CHECK=false
+
+DATABASE_MODE=external
+EDGE_MODE=external

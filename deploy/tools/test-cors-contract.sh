@@ -41,9 +41,9 @@ require_line "$REPO_ROOT/.env.example" \
 require_line "$REPO_ROOT/monorepo/.env.example" \
   'AUTH_RETURN_TO_ALLOWED_ORIGINS=https://admin-local.idnest.cloud'
 require_line "$REPO_ROOT/deploy/env/development.env.example" \
-  'HYDRA_CORS_ALLOWED_ORIGINS=https://hydra-dev.idnest.cloud'
+  'AUTH_PUBLIC_URL=https://auth-dev.idnest.cloud'
 require_line "$REPO_ROOT/deploy/env/development.env.example" \
-  'KRATOS_CORS_ALLOWED_ORIGINS=https://auth-dev.idnest.cloud'
+  'HYDRA_PUBLIC_URL=https://hydra-dev.idnest.cloud'
 require_line "$REPO_ROOT/deploy/env/development.env.example" \
   "KRATOS_TOTP_ISSUER='Idnest Development'"
 

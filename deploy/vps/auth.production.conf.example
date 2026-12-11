@@ -1,3 +1,4 @@
+IDNEST_ENVIRONMENT=production
 COMPOSE_PROJECT_NAME=idnest-auth-production
 RUNTIME_NETWORK=idnest-runtime-production
 PUBLIC_HEALTH_URL=https://auth.idnest.cloud/health

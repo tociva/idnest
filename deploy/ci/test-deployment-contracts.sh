@@ -72,6 +72,8 @@ require_text deploy/vps/deploy-idnest-version.sh 'docker pull "$tag_ref"'
 require_text deploy/vps/deploy-idnest-version.sh 'node migrations/authz-migrate.cjs'
 require_text deploy/vps/deploy-idnest-version.sh 'node scripts/setup/provision-admin-client.js'
 require_text deploy/vps/bootstrap-idnest-host.sh '/usr/local/sbin/deploy-idnest-version'
+require_text deploy/vps/deploy-idnest-version.sh 'this environment requires executable backup hook'
+require_text deploy/vps/deploy-idnest-version.sh "printf 'IDNEST_ENVIRONMENT=%s"
 
 # Compose variables must remain literal for these contract assertions.
 # shellcheck disable=SC2016
@@ -105,6 +107,7 @@ reject_pattern 'release.queue|release-queue|KUBECONFIG|deploy/charts|helm' \
   .github deploy/ci deploy/tools deploy/vps deploy/README.md package.json
 reject_pattern 'APPLE_PRIVATE_KEY_B64' \
   deploy/tools/create-development-env.sh \
+  deploy/tools/environment.mjs \
   deploy/tools/render-development-identity-env.sh \
   deploy/vps/validate-app-env.sh \
   deploy/env config .github
@@ -132,6 +135,71 @@ generated_keys=$(awk -F= 'NF >= 2 { print $1 }' "$generated" | sort | tr '\n' ' 
 example_keys=$(awk -F= 'NF >= 2 { print $1 }' deploy/env/development.env.example | sort | tr '\n' ' ')
 [[ "$generated_keys" == "$example_keys" ]] || fail "runtime environment generator drifted from its example"
 reject_pattern '^AWS_|^VPS_' "$generated"
+
+generated_production=$temporary/production.env
+bash deploy/tools/create-environment-env.sh production "$generated_production" >/dev/null
+production_keys=$(awk -F= 'NF >= 2 { print $1 }' "$generated_production" | sort | tr '\n' ' ')
+production_example_keys=$(awk -F= 'NF >= 2 { print $1 }' deploy/env/production.env.example | sort | tr '\n' ' ')
+[[ "$production_keys" == "$production_example_keys" ]] \
+  || fail "production environment generator drifted from its example"
+
+preserved_admin_secret=$(awk -F= '$1 == "ADMIN_CSRF_SECRET" { print substr($0, index($0, "=") + 1) }' "$generated")
+bash deploy/tools/create-environment-env.sh development "$generated" >/dev/null
+rerendered_admin_secret=$(awk -F= '$1 == "ADMIN_CSRF_SECRET" { print substr($0, index($0, "=") + 1) }' "$generated")
+[[ "$preserved_admin_secret" == "$rerendered_admin_secret" ]] \
+  || fail "environment reconciliation rotated an existing secret"
+
+cp "$generated" "$temporary/mislabelled-production.env"
+if deploy/tools/create-environment-env.sh production "$temporary/mislabelled-production.env" >/dev/null 2>&1; then
+  fail "production reconciliation accepted a development-labelled source"
+fi
+
+set_source_value() {
+  local file=$1 key=$2 value=$3 candidate
+  candidate=$file.candidate
+  awk -v wanted="$key" -v replacement="$value" '
+    BEGIN { found = 0 }
+    {
+      current = $0
+      sub(/=.*/, "", current)
+      if (current == wanted) {
+        print wanted "=" replacement
+        found = 1
+      } else {
+        print
+      }
+    }
+    END { if (!found) exit 1 }
+  ' "$file" >"$candidate"
+  mv "$candidate" "$file"
+  chmod 600 "$file"
+}
+
+prepare_source() {
+  local file=$1
+  set_source_value "$file" ECR_PUBLIC_REGISTRY public.ecr.aws/contract-alias
+  set_source_value "$file" GOOGLE_CLIENT_ID contract-google-client
+  set_source_value "$file" GOOGLE_CLIENT_SECRET contract-google-secret
+  set_source_value "$file" ADMIN_BOOTSTRAP_EMAILS contract-admin@idnest.cloud
+  awk '{ gsub(/replace-with-db-host/, "db.contract.internal"); print }' "$file" >"$file.candidate"
+  mv "$file.candidate" "$file"
+  chmod 600 "$file"
+}
+
+prepare_source "$generated"
+prepare_source "$generated_production"
+deploy/tools/render-environment.sh development "$generated" "$temporary/rendered-development" >/dev/null
+deploy/tools/render-environment.sh production "$generated_production" "$temporary/rendered-production" >/dev/null
+require_text "$temporary/rendered-development/deploy.conf" 'IDNEST_ENVIRONMENT=development'
+require_text "$temporary/rendered-production/deploy.conf" 'IDNEST_ENVIRONMENT=production'
+require_text "$temporary/rendered-production/auth-app.env" 'CONSENT_GATE_MODE=enforce'
+require_text "$temporary/rendered-production/auth-app.env" 'AUTH_STRICT_UNMAPPED_CLIENTS=true'
+require_text "$temporary/rendered-production/auth.conf" 'REQUIRE_BACKUP_HOOK=true'
+
+set_source_value "$generated_production" AUTH_STRICT_UNMAPPED_CLIENTS false
+if deploy/tools/validate-environment.sh production "$generated_production" >/dev/null 2>&1; then
+  fail "production validation accepted AUTH_STRICT_UNMAPPED_CLIENTS=false"
+fi
 
 fake_bin=$temporary/fake-bin
 fake_terraform_directory=$temporary/terraform

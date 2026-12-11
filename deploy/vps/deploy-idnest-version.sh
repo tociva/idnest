@@ -28,12 +28,14 @@ readonly CONFIG_ROOT=/etc/idnest
 readonly STATE_ROOT=/var/lib/idnest
 readonly DEPLOY_CONFIG=$CONFIG_ROOT/deploy.conf
 readonly VALIDATOR=/usr/local/sbin/validate-idnest-app-env
+readonly BUNDLE_VALIDATOR=/usr/local/sbin/validate-idnest-environment
 readonly LOCK_FILE=/var/lock/idnest-deploy.lock
 
-for file in "$DEPLOY_CONFIG" "$VALIDATOR" "$CONFIG_ROOT/idnest.conf"; do
+for file in "$DEPLOY_CONFIG" "$VALIDATOR" "$BUNDLE_VALIDATOR" "$CONFIG_ROOT/idnest.conf"; do
   [[ -f "$file" && ! -L "$file" ]] || fail "required regular file is missing: $file"
 done
 [[ -x "$VALIDATOR" ]] || fail "environment validator is not executable"
+[[ -x "$BUNDLE_VALIDATOR" ]] || fail "rendered environment validator is not executable"
 
 require_root_secret() {
   local file=$1
@@ -46,6 +48,13 @@ require_root_secret "$DEPLOY_CONFIG"
 
 # shellcheck source=/dev/null
 source "$DEPLOY_CONFIG"
+: "${IDNEST_ENVIRONMENT:?IDNEST_ENVIRONMENT is required in $DEPLOY_CONFIG}"
+case "$IDNEST_ENVIRONMENT" in
+  development|production) ;;
+  *) fail "IDNEST_ENVIRONMENT must be development or production" ;;
+esac
+readonly DEPLOY_ENVIRONMENT=$IDNEST_ENVIRONMENT
+$BUNDLE_VALIDATOR "$CONFIG_ROOT" "$DEPLOY_ENVIRONMENT" >/dev/null
 : "${ECR_PUBLIC_REGISTRY:?ECR_PUBLIC_REGISTRY is required in $DEPLOY_CONFIG}"
 : "${AUTH_ECR_REPOSITORY:=idnest/auth-app}"
 : "${ADMIN_ECR_REPOSITORY:=idnest/admin-app}"
@@ -65,6 +74,29 @@ if [[ "$COMPONENT" == all ]]; then
 else
   components=("$COMPONENT")
 fi
+
+configured_environment() {
+  local file=$1
+  (
+    unset IDNEST_ENVIRONMENT
+    # shellcheck source=/dev/null
+    source "$file"
+    printf '%s' "${IDNEST_ENVIRONMENT:-}"
+  )
+}
+
+require_matching_environment() {
+  local file=$1 actual
+  [[ -f "$file" && ! -L "$file" ]] || fail "required configuration file is missing: $file"
+  actual=$(configured_environment "$file")
+  [[ "$actual" == "$DEPLOY_ENVIRONMENT" ]] \
+    || fail "$file belongs to environment '${actual:-unset}', expected '$DEPLOY_ENVIRONMENT'"
+}
+
+require_matching_environment "$CONFIG_ROOT/idnest.conf"
+for kind in "${components[@]}"; do
+  require_matching_environment "$CONFIG_ROOT/$kind.conf"
+done
 
 declare -A image_refs=()
 for kind in "${components[@]}"; do
@@ -91,6 +123,8 @@ start_identity() {
   "$VALIDATOR" "$identity_env" identity >/dev/null
   # shellcheck source=/dev/null
   source "$CONFIG_ROOT/idnest.conf"
+  [[ "$IDNEST_ENVIRONMENT" == "$DEPLOY_ENVIRONMENT" ]] \
+    || fail "idnest.conf environment changed during deployment"
   : "${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required in idnest.conf}"
   : "${IDNEST_RUNTIME_NETWORK:?IDNEST_RUNTIME_NETWORK is required in idnest.conf}"
   : "${HYDRA_PUBLIC_HEALTH_URL:?HYDRA_PUBLIC_HEALTH_URL is required in idnest.conf}"
@@ -134,11 +168,30 @@ wait_http() {
   done
 }
 
-start_identity
+backup_required=false
+for kind in "${components[@]}"; do
+  component_backup_required=$(
+    unset REQUIRE_BACKUP_HOOK
+    # shellcheck source=/dev/null
+    source "$CONFIG_ROOT/$kind.conf"
+    printf '%s' "${REQUIRE_BACKUP_HOOK:-false}"
+  )
+  case "$component_backup_required" in
+    true) backup_required=true ;;
+    false) ;;
+    *) fail "REQUIRE_BACKUP_HOOK must be true or false in $kind.conf" ;;
+  esac
+done
 
-if [[ -x "$CONFIG_ROOT/pre-deploy-backup" ]]; then
-  "$CONFIG_ROOT/pre-deploy-backup" "$COMPONENT" "$VERSION"
+backup_hook=$CONFIG_ROOT/pre-deploy-backup
+if [[ "$backup_required" == true && ! -x "$backup_hook" ]]; then
+  fail "this environment requires executable backup hook: $backup_hook"
 fi
+if [[ -x "$backup_hook" ]]; then
+  "$backup_hook" "$COMPONENT" "$VERSION" "$DEPLOY_ENVIRONMENT"
+fi
+
+start_identity
 
 migration_kind=${components[0]}
 migration_env=$CONFIG_ROOT/${migration_kind}-app.env
@@ -146,6 +199,8 @@ require_root_secret "$migration_env"
 "$VALIDATOR" "$migration_env" "$migration_kind" >/dev/null
 # shellcheck source=/dev/null
 source "$CONFIG_ROOT/idnest.conf"
+[[ "$IDNEST_ENVIRONMENT" == "$DEPLOY_ENVIRONMENT" ]] \
+  || fail "idnest.conf environment changed before migrations"
 docker run --rm --network "$IDNEST_RUNTIME_NETWORK" \
   --add-host host.docker.internal:host-gateway \
   --env-file "$migration_env" "${image_refs[$migration_kind]}" \
@@ -190,15 +245,19 @@ trap 'exit 143' TERM
 load_component() {
   local kind=$1
   unset COMPOSE_PROJECT_NAME RUNTIME_NETWORK PUBLIC_HEALTH_URL AUTH_HTTP_PORT ADMIN_HTTP_PORT
-  unset APP_MEMORY_LIMIT APP_CPU_LIMIT HEALTH_TIMEOUT_SECONDS
+  unset APP_MEMORY_LIMIT APP_CPU_LIMIT HEALTH_TIMEOUT_SECONDS REQUIRE_BACKUP_HOOK
   # shellcheck source=/dev/null
   source "$CONFIG_ROOT/$kind.conf"
+  [[ "$IDNEST_ENVIRONMENT" == "$DEPLOY_ENVIRONMENT" ]] \
+    || fail "$kind.conf environment changed during deployment"
   : "${COMPOSE_PROJECT_NAME:?COMPOSE_PROJECT_NAME is required in $kind.conf}"
   : "${RUNTIME_NETWORK:?RUNTIME_NETWORK is required in $kind.conf}"
   : "${PUBLIC_HEALTH_URL:?PUBLIC_HEALTH_URL is required in $kind.conf}"
   APP_MEMORY_LIMIT=${APP_MEMORY_LIMIT:-768m}
   APP_CPU_LIMIT=${APP_CPU_LIMIT:-1.0}
   HEALTH_TIMEOUT_SECONDS=${HEALTH_TIMEOUT_SECONDS:-120}
+  REQUIRE_BACKUP_HOOK=${REQUIRE_BACKUP_HOOK:-false}
+  case "$REQUIRE_BACKUP_HOOK" in true|false) ;; *) fail "REQUIRE_BACKUP_HOOK must be true or false" ;; esac
   if [[ "$kind" == auth ]]; then
     HTTP_PORT=${AUTH_HTTP_PORT:-8444}
     HTTP_PORT_NAME=AUTH_HTTP_PORT
@@ -267,6 +326,7 @@ done
 deployed_at=$(date -u '+%Y%m%dT%H%M%SZ')
 state_file=$STATE_ROOT/releases/$deployed_at-$VERSION-$COMPONENT.env
 {
+  printf 'IDNEST_ENVIRONMENT=%s\n' "$DEPLOY_ENVIRONMENT"
   printf 'VERSION=%s\n' "$VERSION"
   printf 'COMPONENT=%s\n' "$COMPONENT"
   printf 'DEPLOYED_AT=%s\n' "$deployed_at"

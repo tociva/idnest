@@ -47,10 +47,13 @@ cleanup() {
 trap cleanup EXIT HUP INT TERM
 
 {
+  printf '%s\n' 'IDNEST_ENVIRONMENT=development'
   printf 'ECR_PUBLIC_REGISTRY=%s\n' "$ECR_PUBLIC_REGISTRY"
   printf 'AUTH_ECR_REPOSITORY=%s\n' "$AUTH_ECR_REPOSITORY"
   printf 'ADMIN_ECR_REPOSITORY=%s\n' "$ADMIN_ECR_REPOSITORY"
   printf 'SKIP_PUBLIC_HEALTH_CHECK=%s\n' "$SKIP_PUBLIC_HEALTH_CHECK"
+  printf '%s\n' 'DATABASE_MODE=external'
+  printf '%s\n' 'EDGE_MODE=external'
 } >"$candidate"
 
 chmod 600 "$candidate"

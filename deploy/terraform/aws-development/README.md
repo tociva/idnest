@@ -62,8 +62,9 @@ The second sync command updates only `ECR_PUBLIC_REGISTRY`,
 `AUTH_ECR_REPOSITORY`, and `ADMIN_ECR_REPOSITORY` in
 `tmp/development.env`. It preserves the operator-controlled
 `SKIP_PUBLIC_HEALTH_CHECK` value and all application secrets. Create the local
-source first with `./deploy/tools/create-development-env.sh` when it does not
-yet exist.
+source first with `./deploy/tools/create-environment-env.sh development` when
+it does not yet exist. Production uses the same ECR Public values, which must
+be copied into its independently protected source before rendering.
 
 The sync updates these variables only in the `ecr-build` GitHub Environment:
 

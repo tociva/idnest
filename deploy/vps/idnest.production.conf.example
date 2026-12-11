@@ -1,3 +1,4 @@
+IDNEST_ENVIRONMENT=production
 COMPOSE_PROJECT_NAME=idnest-infra-production
 IDNEST_RUNTIME_NETWORK=idnest-runtime-production
 HYDRA_PUBLIC_HEALTH_URL=https://hydra.idnest.cloud/health/ready

@@ -1,3 +1,4 @@
+IDNEST_ENVIRONMENT=development
 COMPOSE_PROJECT_NAME=idnest-infra-development
 IDNEST_RUNTIME_NETWORK=idnest-runtime-development
 HYDRA_PUBLIC_HEALTH_URL=https://hydra-dev.idnest.cloud/health/ready

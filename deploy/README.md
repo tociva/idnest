@@ -45,10 +45,32 @@ After applying a reviewed Terraform plan, synchronize those non-secret values:
 ./deploy/tools/sync-ecr-build-github.sh
 ```
 
-## VPS deployment and rollback
+## Environment-driven VPS deployment and rollback
 
-The VPS pulls public ECR images anonymously. After the one-time host bootstrap
-and runtime environment setup, deploy both applications with:
+Create, validate, and render the selected protected environment on a trusted
+workstation:
+
+```bash
+./deploy/tools/create-environment-env.sh development
+./deploy/tools/validate-environment.sh development
+./deploy/tools/render-environment.sh development
+```
+
+Use `production` for the production source and rendered files. Development and
+production must use separate VPS hosts and independent secrets.
+
+The provider-neutral provisioner can install and deploy to an existing Ubuntu
+ARM64 host:
+
+```bash
+./deploy/vps/provision-host.sh \
+  --environment development \
+  --host deploy@vps-dev.idnest.cloud \
+  --version 1.4.0
+```
+
+The VPS pulls public ECR images anonymously. After bootstrap, deploy both
+applications directly on the host with:
 
 ```bash
 sudo deploy-idnest-version 1.4.0 all
@@ -64,9 +86,10 @@ sudo deploy-idnest-version 1.3.0 all
 The script resolves each tag to an immutable digest before starting it, runs
 identity and authorization migrations, provisions the admin OAuth client when
 needed, checks container/loopback/public health, and records the deployed
-digests under `/var/lib/idnest`. If an application fails readiness, its prior
-image is restored. Database migrations are forward-only and are not reversed by
-an image rollback.
+environment and digests under `/var/lib/idnest`. Production requires a
+successful pre-deployment backup hook before any migration. If an application
+fails readiness, its prior image is restored. Database migrations are
+forward-only and are not reversed by an image rollback.
 
 See [vps/README.md](vps/README.md) for host setup and [OPERATIONS.md](OPERATIONS.md)
 for the end-to-end operator checklist.
