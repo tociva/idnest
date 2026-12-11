@@ -136,7 +136,7 @@ function defaults(environment) {
     HYDRA_DSN: `postgres://${hydraUser}:${hydraPassword}@replace-with-db-host:5432/${hydraDatabase}?sslmode=${sslmode}`,
     HYDRA_SECRETS_SYSTEM: hex(32),
     KRATOS_DSN: `postgres://${kratosUser}:${kratosPassword}@replace-with-db-host:5432/${kratosDatabase}?sslmode=${sslmode}`,
-    KRATOS_LOG_LEVEL: production ? "warn" : "info",
+    KRATOS_LOG_LEVEL: production ? "warning" : "info",
     KRATOS_TOTP_ISSUER: production ? "Idnest" : "Idnest Development",
     KRATOS_CSRF_COOKIE_SECRET: hex(32),
     KRATOS_CIPHER_SECRET: hex(16),
@@ -351,6 +351,9 @@ function validateSource(environment, values) {
 
   if (!new Set(["observe", "enforce"]).has(values.CONSENT_GATE_MODE)) {
     fail("CONSENT_GATE_MODE must be observe or enforce");
+  }
+  if (!new Set(["trace", "debug", "info", "warning", "error", "fatal", "panic"]).has(values.KRATOS_LOG_LEVEL)) {
+    fail("KRATOS_LOG_LEVEL is not supported by Kratos");
   }
   if (values.AUTH_BRANDING_MODE !== "enforce") fail("AUTH_BRANDING_MODE must be enforce");
   if (production) {

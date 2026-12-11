@@ -202,6 +202,7 @@ require_text "$temporary/rendered-production/deploy.conf" 'IDNEST_ENVIRONMENT=pr
 require_text "$temporary/rendered-production/auth-app.env" 'CONSENT_GATE_MODE=enforce'
 require_text "$temporary/rendered-production/auth-app.env" 'AUTH_STRICT_UNMAPPED_CLIENTS=true'
 require_text "$temporary/rendered-production/auth.conf" 'REQUIRE_BACKUP_HOOK=true'
+require_text "$temporary/rendered-production/idnest.env" "KRATOS_LOG_LEVEL='warning'"
 
 private_no_tls_source=$temporary/production-private-no-tls.env
 cp "$generated_production" "$private_no_tls_source"
