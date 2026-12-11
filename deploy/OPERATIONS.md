@@ -70,19 +70,20 @@ commit or print them.
 
 For a fresh Ubuntu ARM64 host, follow [vps/README.md](vps/README.md). The
 provider-neutral orchestrator installs Docker when required, uploads a
-restricted asset set, installs the selected environment, and deploys:
+restricted asset set, and installs the selected environment. It does not
+configure backups or deploy a release:
 
 ```bash
 ./deploy/vps/provision-host.sh \
   --environment development \
-  --host deploy@vps-dev.idnest.cloud \
-  --version 1.4.0
+  --host deploy@vps-dev.idnest.cloud
 ```
 
 Production uses a separate VPS and `--environment production`. Installed
 configuration is root-owned mode `0600`. Configure external PostgreSQL and the
-public routes before deployment. Production also requires an executable
-`/etc/idnest/pre-deploy-backup` hook before migrations can start.
+public routes independently. Install an executable
+`/etc/idnest/pre-deploy-backup` through the database backup operating procedure
+before running the separate release deployment command.
 
 ## 5. Deploy or roll back
 

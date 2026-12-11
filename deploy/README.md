@@ -59,18 +59,19 @@ workstation:
 Use `production` for the production source and rendered files. Development and
 production must use separate VPS hosts and independent secrets.
 
-The provider-neutral provisioner can install and deploy to an existing Ubuntu
-ARM64 host:
+The provider-neutral provisioner installs Docker, Idnest host assets, and the
+selected configuration on an existing Ubuntu ARM64 host. It does not configure
+backups or deploy a release:
 
 ```bash
 ./deploy/vps/provision-host.sh \
   --environment development \
-  --host deploy@vps-dev.idnest.cloud \
-  --version 1.4.0
+  --host deploy@vps-dev.idnest.cloud
 ```
 
-The VPS pulls public ECR images anonymously. After bootstrap, deploy both
-applications directly on the host with:
+Configure the production backup mechanism independently. After provisioning
+and backup setup, the VPS pulls public ECR images anonymously and deploys both
+applications with:
 
 ```bash
 sudo deploy-idnest-version 1.4.0 all

@@ -74,6 +74,9 @@ require_text deploy/vps/deploy-idnest-version.sh 'node scripts/setup/provision-a
 require_text deploy/vps/bootstrap-idnest-host.sh '/usr/local/sbin/deploy-idnest-version'
 require_text deploy/vps/deploy-idnest-version.sh 'this environment requires executable backup hook'
 require_text deploy/vps/deploy-idnest-version.sh "printf 'IDNEST_ENVIRONMENT=%s"
+require_text deploy/vps/provision-host.sh 'It does not create cloud infrastructure,'
+reject_pattern 'backup_hook|deploy-idnest-version|--backup-hook|--skip-deploy|--version|--component' \
+  deploy/vps/provision-host.sh
 
 # Compose variables must remain literal for these contract assertions.
 # shellcheck disable=SC2016

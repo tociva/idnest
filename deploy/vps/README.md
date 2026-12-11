@@ -167,7 +167,8 @@ The first release deployment runs:
 
 The workstation orchestrator validates local files, checks the remote
 architecture, uploads only required assets, optionally installs Docker,
-bootstraps the host, installs root-owned configuration, and deploys a release.
+bootstraps the host, and installs root-owned configuration. It does not manage
+backups or deploy a release.
 
 Start with a dry run:
 
@@ -175,17 +176,15 @@ Start with a dry run:
 ./deploy/vps/provision-host.sh \
   --environment development \
   --host deploy@vps-dev.idnest.cloud \
-  --version 1.4.0 \
   --dry-run
 ```
 
-Then provision and deploy:
+Then provision the host:
 
 ```bash
 ./deploy/vps/provision-host.sh \
   --environment development \
-  --host deploy@vps-dev.idnest.cloud \
-  --version 1.4.0
+  --host deploy@vps-dev.idnest.cloud
 ```
 
 Production uses the same command with a different environment and host:
@@ -194,8 +193,6 @@ Production uses the same command with a different environment and host:
 ./deploy/vps/provision-host.sh \
   --environment production \
   --host deploy@vps.idnest.cloud \
-  --version 1.4.0 \
-  --backup-hook /secure/path/idnest-production-backup \
   --confirm-production
 ```
 
@@ -203,12 +200,9 @@ Useful options:
 
 ```text
 --port PORT
---component auth|admin|all
 --rendered-directory DIRECTORY
---backup-hook FILE
 --confirm-production
 --skip-docker-install
---skip-deploy
 --dry-run
 ```
 
@@ -235,11 +229,23 @@ rendered directory.
 
 ## 5. Configure the production backup hook
 
+Backup configuration is an independent infrastructure/operations step. The
+VPS provisioner does not upload, replace, or validate backup software.
+
 Production deployment refuses to begin migrations unless this file exists and
 is executable:
 
 ```text
 /etc/idnest/pre-deploy-backup
+```
+
+Install it using the approved database backup procedure. For example, after
+reviewing a provider-specific hook locally:
+
+```bash
+scp idnest-production-backup deploy@vps.idnest.cloud:
+ssh deploy@vps.idnest.cloud \
+  'sudo install -o root -g root -m 700 "$HOME/idnest-production-backup" /etc/idnest/pre-deploy-backup && rm -f "$HOME/idnest-production-backup"'
 ```
 
 The hook receives:
@@ -324,9 +330,9 @@ cutover and repeat all loopback and public health checks afterward.
 ## Updating deployment assets
 
 When Compose files, host scripts, or Kratos configuration change, rerun the
-provisioner with `--skip-deploy`, review the installed assets, and then deploy
-the desired version. Runtime secrets are replaced only by an explicitly
-rendered and supplied environment directory.
+provisioner, review the installed assets, and then run the separate deployment
+command for the desired version. Runtime secrets are replaced only by an
+explicitly rendered and supplied environment directory.
 
 ## Cloud infrastructure
 

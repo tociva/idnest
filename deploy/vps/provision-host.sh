@@ -9,14 +9,14 @@ fail() {
 usage() {
   cat <<'EOF'
 Usage: provision-host.sh --environment development|production --host USER@HOST
-                         [--port PORT] [--version VERSION]
-                         [--component auth|admin|all]
+                         [--port PORT]
                          [--rendered-directory DIRECTORY]
-                         [--backup-hook FILE] [--confirm-production]
-                         [--skip-docker-install] [--skip-deploy] [--dry-run]
+                         [--confirm-production]
+                         [--skip-docker-install] [--dry-run]
 
-Provisions an existing Ubuntu ARM64 VPS. It does not create the cloud instance,
-DNS, Cloudflare routes, or an external PostgreSQL service.
+Provisions an existing Ubuntu ARM64 VPS with Docker, Idnest host assets, and
+the selected rendered configuration. It does not create cloud infrastructure,
+configure backups, provision external PostgreSQL, or deploy a release.
 EOF
 }
 
@@ -26,12 +26,8 @@ REPO_ROOT=$(CDPATH='' cd "$SCRIPT_DIR/../.." && pwd)
 environment=
 host=
 port=22
-version=
-component=all
 rendered_directory=
-backup_hook=
 install_docker=true
-deploy_release=true
 dry_run=false
 confirm_production=false
 
@@ -40,13 +36,9 @@ while [[ $# -gt 0 ]]; do
     --environment) [[ $# -ge 2 ]] || fail "--environment requires a value"; environment=$2; shift 2 ;;
     --host) [[ $# -ge 2 ]] || fail "--host requires a value"; host=$2; shift 2 ;;
     --port) [[ $# -ge 2 ]] || fail "--port requires a value"; port=$2; shift 2 ;;
-    --version) [[ $# -ge 2 ]] || fail "--version requires a value"; version=$2; shift 2 ;;
-    --component) [[ $# -ge 2 ]] || fail "--component requires a value"; component=$2; shift 2 ;;
     --rendered-directory) [[ $# -ge 2 ]] || fail "--rendered-directory requires a value"; rendered_directory=$2; shift 2 ;;
-    --backup-hook) [[ $# -ge 2 ]] || fail "--backup-hook requires a value"; backup_hook=$2; shift 2 ;;
     --confirm-production) confirm_production=true; shift ;;
     --skip-docker-install) install_docker=false; shift ;;
-    --skip-deploy) deploy_release=false; shift ;;
     --dry-run) dry_run=true; shift ;;
     -h|--help) usage; exit 0 ;;
     *) fail "unknown argument: $1" ;;
@@ -56,19 +48,8 @@ done
 case "$environment" in development|production) ;; *) fail "--environment is required" ;; esac
 [[ "$host" =~ ^[A-Za-z0-9._-]+@[A-Za-z0-9.-]+$ ]] || fail "--host must use USER@HOST form"
 [[ "$port" =~ ^[0-9]+$ ]] && (( port >= 1 && port <= 65535 )) || fail "--port is invalid"
-case "$component" in auth|admin|all) ;; *) fail "--component must be auth, admin, or all" ;; esac
-if [[ "$deploy_release" == true ]]; then
-  [[ "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$ ]] \
-    || fail "--version is required unless --skip-deploy is used"
-fi
 if [[ "$environment" == production && "$dry_run" == false && "$confirm_production" != true ]]; then
   fail "production provisioning requires --confirm-production"
-fi
-if [[ -n "$backup_hook" ]]; then
-  [[ -f "$backup_hook" && ! -L "$backup_hook" && -x "$backup_hook" ]] \
-    || fail "backup hook must be an executable regular file: $backup_hook"
-elif [[ "$environment" == production && "$deploy_release" == true && "$dry_run" == false ]]; then
-  fail "production deployment requires --backup-hook FILE or --skip-deploy"
 fi
 
 rendered_directory=${rendered_directory:-$REPO_ROOT/tmp/rendered/$environment}
@@ -91,11 +72,7 @@ rsync_ssh="ssh -p $port -o BatchMode=yes -o StrictHostKeyChecking=yes"
 stage="idnest-bootstrap-$environment"
 
 if [[ "$dry_run" == true ]]; then
-  if [[ "$deploy_release" == true ]]; then
-    echo "Dry run: validate $environment files, upload restricted assets to $host:$stage, bootstrap, and deploy $version ($component)."
-  else
-    echo "Dry run: validate $environment files, upload restricted assets to $host:$stage, and bootstrap without deploying."
-  fi
+  echo "Dry run: validate $environment files, upload restricted assets to $host:$stage, and bootstrap the host without configuring backups or deploying a release."
   exit 0
 fi
 
@@ -110,7 +87,6 @@ cleanup_remote_secrets() {
   for cleanup_name in "${rendered_files[@]}"; do
     cleanup_command+=" \"\$HOME/$stage/rendered/$cleanup_name\""
   done
-  cleanup_command+=" \"\$HOME/$stage/pre-deploy-backup\""
   ssh "${ssh_options[@]}" "$host" \
     "$cleanup_command; rmdir \"\$HOME/$stage/rendered\" 2>/dev/null || true" >/dev/null 2>&1
 }
@@ -132,10 +108,6 @@ rsync -a -e "$rsync_ssh" \
   "${rendered_paths[@]}" \
   "$host:$stage/rendered/"
 ssh "${ssh_options[@]}" "$host" "chmod 600 \"\$HOME/$stage/rendered/\"*"
-if [[ -n "$backup_hook" ]]; then
-  rsync -a -e "$rsync_ssh" "$backup_hook" "$host:$stage/pre-deploy-backup"
-  ssh "${ssh_options[@]}" "$host" "chmod 700 \"\$HOME/$stage/pre-deploy-backup\""
-fi
 
 if [[ "$install_docker" == true ]]; then
   ssh "${ssh_options[@]}" "$host" \
@@ -145,13 +117,5 @@ fi
 ssh "${ssh_options[@]}" "$host" \
   "sudo \"\$HOME/$stage/deploy/vps/bootstrap-idnest-host.sh\" --environment '$environment' --config-directory \"\$HOME/$stage/rendered\" --repo-root \"\$HOME/$stage\""
 
-if [[ -n "$backup_hook" ]]; then
-  ssh "${ssh_options[@]}" "$host" \
-    "sudo install -o root -g root -m 700 \"\$HOME/$stage/pre-deploy-backup\" /etc/idnest/pre-deploy-backup"
-fi
-
-if [[ "$deploy_release" == true ]]; then
-  ssh "${ssh_options[@]}" "$host" "sudo deploy-idnest-version '$version' '$component'"
-fi
-
-echo "Provisioned $environment on $host."
+echo "Provisioned $environment host configuration on $host."
+echo "Backup configuration and release deployment are separate operator steps."
