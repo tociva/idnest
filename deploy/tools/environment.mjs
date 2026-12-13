@@ -10,7 +10,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { generateKeyPairSync, randomBytes } from "node:crypto";
+import { createPrivateKey, generateKeyPairSync, randomBytes } from "node:crypto";
 
 const environments = new Set(["development", "production"]);
 
@@ -93,7 +93,24 @@ function hex(bytes) {
 
 function delegationPrivateKey() {
   const { privateKey } = generateKeyPairSync("ec", { namedCurve: "P-256" });
-  return privateKey.export({ type: "pkcs8", format: "der" }).toString("base64");
+  const pem = privateKey.export({ type: "pkcs8", format: "pem" });
+  return Buffer.from(pem, "utf8").toString("base64");
+}
+
+function assertDelegationPrivateKey(value) {
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(value)) {
+    fail("DELEGATION_SIGNING_PRIVATE_KEY_B64 must be base64");
+  }
+  try {
+    const pem = Buffer.from(value, "base64").toString("utf8");
+    if (!pem.includes("-----BEGIN PRIVATE KEY-----")) throw new Error("not PKCS#8 PEM");
+    const key = createPrivateKey(pem);
+    if (key.asymmetricKeyType !== "ec" || key.asymmetricKeyDetails?.namedCurve !== "prime256v1") {
+      throw new Error("not P-256");
+    }
+  } catch {
+    fail("DELEGATION_SIGNING_PRIVATE_KEY_B64 must encode a PEM PKCS#8 P-256 private key");
+  }
 }
 
 function defaults(environment) {
@@ -341,9 +358,7 @@ function validateSource(environment, values) {
   ]) {
     if (values[key].length < 32) fail(`${key} must contain at least 32 characters`);
   }
-  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(values.DELEGATION_SIGNING_PRIVATE_KEY_B64)) {
-    fail("DELEGATION_SIGNING_PRIVATE_KEY_B64 must be base64");
-  }
+  assertDelegationPrivateKey(values.DELEGATION_SIGNING_PRIVATE_KEY_B64);
 
   const appleCount = ["APPLE_CLIENT_ID", "APPLE_TEAM_ID", "APPLE_PRIVATE_KEY_ID", "APPLE_PRIVATE_KEY"]
     .filter((key) => values[key] !== "").length;
