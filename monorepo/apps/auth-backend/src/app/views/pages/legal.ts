@@ -15,8 +15,8 @@ export function renderPrivacy(): string {
         and issue tokens to applications you approve.
       </p>
       <p>
-        Client-specific privacy terms can be configured on each OAuth client. Until then,
-        this page is the local Idnest development privacy notice.
+        Client-specific privacy terms can be configured on each OAuth client. This page
+        provides the default Idnest privacy notice.
       </p>
     </div>
   </main>
@@ -39,8 +39,8 @@ export function renderTerms(): string {
         to access.
       </p>
       <p>
-        Client-specific terms can be configured on each OAuth client. Until then, this
-        page is the local Idnest development terms notice.
+        Client-specific terms can be configured on each OAuth client. This page provides
+        the default Idnest terms notice.
       </p>
     </div>
   </main>
