@@ -1,7 +1,7 @@
 import { Component, DestroyRef, inject, type OnInit } from "@angular/core";
 import { FormsModule } from "@angular/forms";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
-import type { AuthBrandStatus, AuthPolicyDefinition } from "@idnest/shared-types";
+import type { AuthBrandStatus, AuthPolicyDefinition, IdentityGate } from "@idnest/shared-types";
 import {
   TngButtonComponent,
   TngCardComponent,
@@ -36,6 +36,7 @@ import {
   getSelectValue,
   isKnownOidcProviderEnabled,
   setKnownOidcProviderEnabled,
+  setPolicyIdentityGate,
   toPolicyDraft,
   type PolicyDraft,
 } from "../../authentication-page.types";
@@ -124,6 +125,11 @@ export class AuthPolicyDetailComponent implements OnInit {
 
   onProviderEnabledChange(providerId: string, enabled: boolean): void {
     setKnownOidcProviderEnabled(this.policy, providerId, enabled);
+  }
+
+  onIdentityGateChange(identityGate: IdentityGate | null): void {
+    if (!identityGate) return;
+    setPolicyIdentityGate(this.policy, identityGate);
   }
 
   async savePolicy(): Promise<void> {

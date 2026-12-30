@@ -170,6 +170,18 @@ export function fromPolicyDraft(draft: PolicyDraft): AuthPolicyDefinition {
   };
 }
 
+export function setPolicyIdentityGate(draft: PolicyDraft, identityGate: IdentityGate): void {
+  draft.identityGate = identityGate;
+  if (identityGate !== "email-allowlist") {
+    draft.allowedEmails = [];
+    draft.emailsText = "";
+  }
+  if (identityGate !== "domain-allowlist") {
+    draft.allowedEmailDomains = [];
+    draft.domainsText = "";
+  }
+}
+
 export function isKnownOidcProviderEnabled(draft: PolicyDraft, providerId: string): boolean {
   return draft.allowedOidcProviders.includes(providerId);
 }

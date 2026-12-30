@@ -100,7 +100,7 @@
             <tng-select
               [options]="identityGateOptions"
               [value]="policy.identityGate"
-              (valueChange)="policy.identityGate = $event ?? policy.identityGate"
+              (valueChange)="onIdentityGateChange($event)"
               [getOptionValue]="getSelectValue"
               [getOptionLabel]="getSelectLabel"
             />
